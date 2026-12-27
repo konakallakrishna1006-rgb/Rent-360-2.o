@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="RENT360">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <title>RENT360 2.0 - Smart Construction Rental Management</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1d4ed8">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans Telugu', sans-serif;
+            background-color: #e2e8f0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes slideUp {
+            from { transform: translate(-50%, 100%); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        .animate-slide-up { animation: slideUp 0.22s ease-out forwards; }
+        body { height: 100vh; height: 100dvh; bottom: auto; overscroll-behavior: none; }
+        #app > header { padding-top: calc(12px + env(safe-area-inset-top)); }
+        #app > nav { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+        #app > nav button { min-height: 52px; }
+        [id$="-modal"] { padding-bottom: calc(20px + env(safe-area-inset-bottom)); max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
+        #toast { top: calc(80px + env(safe-area-inset-top)); z-index: 60; white-space: nowrap; }
+        #login-screen { overflow-y: auto; }
+        button, a, label { touch-action: manipulation; }
+        @media (pointer: coarse) { input, select { font-size: 16px !important; } }
+    </style>
+</head>
+<body class="text-slate-800 antialiased fixed inset-0 flex justify-center overflow-hidden">
+
+    <!-- LOGIN OVERLAY (Owner / Employee Role-Based Access) -->
+    <div id="login-screen" class="fixed inset-0 bg-blue-900 z-50 flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl space-y-5">
+            <div class="text-center space-y-2">
+                <div class="w-16 h-16 bg-blue-700 text-white rounded-2xl mx-auto flex items-center justify-center text-2xl shadow-lg">
+                    <i class="fa-solid fa-trowel-bricks"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-blue-900 tracking-wide">RENT360 2.0</h1>
+                <p class="text-xs text-slate-500 font-medium">Smart Construction Rental Management System</p>
+            </div>
+            <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                <button type="button" id="role-btn-owner" onclick="selectLoginRole('owner')" class="flex-1 py-2 rounded-lg bg-blue-700 text-white shadow">Owner</button>
+                <button type="button" id="role-btn-employee" onclick="selectLoginRole('employee')" class="flex-1 py-2 rounded-lg text-slate-600">Employee</button>
+            </div>
+            <form onsubmit="handleLogin(event)" class="space-y-3">
+                <div>
+                    <label class="text-xs font-semibold text-slate-600" id="login-pin-label">Owner PIN (default: 1234)</label>
+                    <input type="password" id="login-pin" inputmode="numeric" maxlength="6" required placeholder="Enter PIN" class="w-full mt-1 px-4 py-3 rounded-xl border border-slate-300 text-center text-lg tracking-widest focus:ring-2 focus:ring-blue-600 focus:outline-none">
+                </div>
+                <button type="submit" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3.5 rounded-xl shadow-lg active:scale-[0.98] transition">
+                    <i class="fa-solid fa-right-to-bracket mr-2"></i>Login
+                </button>
+            </form>
+            <button type="button" id="install-btn" class="hidden w-full border border-blue-700 text-blue-700 font-semibold py-3 rounded-xl">Install app on this phone</button>
+            <p class="text-[11px] text-center text-slate-400">Default Owner PIN: <b>1234</b> • Employee PIN: <b>0000</b> (Change in Settings)</p>
+        </div>
+    </div>
+
+    <!-- APP SHELL -->
+    <div id="app" class="w-full max-w-md bg-slate-50 h-full flex flex-col shadow-2xl relative overflow-hidden">
+
+        <!-- TOP HEADER -->
+        <header class="bg-blue-700 text-white px-4 py-3 shadow-md shrink-0 z-30">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2.5">
+                    <div class="bg-white text-blue-700 p-1.5 rounded-lg font-bold text-lg leading-none shadow-sm">
+                        <i class="fa-solid fa-trowel-bricks"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-base leading-tight tracking-wide flex items-center gap-1.5">
+                            RENT360 <span class="text-[10px] bg-blue-500 px-1.5 py-0.5 rounded font-semibold">2.0</span>
+                        </h1>
+                        <p id="status-indicator" class="text-[11px] text-blue-100 flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-full bg-green-400 inline-block"></span>
+                            <span data-i18n="offlineReady">Offline Ready</span>
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="toggleLanguage()" class="bg-blue-800 hover:bg-blue-900 active:scale-95 transition text-white text-xs font-semibold px-2.5 py-1.5 rounded-full border border-blue-400 shadow-sm flex items-center gap-1">
+                        <i class="fa-solid fa-language"></i>
+                        <span id="lang-label">తెలుగు</span>
+                    </button>
+                    <button onclick="openModal('settings-modal')" class="bg-blue-800 hover:bg-blue-900 p-2 rounded-full w-8 h-8 flex items-center justify-center border border-blue-400" title="Settings & Security">
+                        <i class="fa-solid fa-gear text-xs"></i>
+                    </button>
+                    <button onclick="logout()" class="bg-blue-800 hover:bg-red-600 p-2 rounded-full w-8 h-8 flex items-center justify-center border border-blue-400" title="Logout">
+                        <i class="fa-solid fa-power-off text-xs"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- GLOBAL CUSTOMER SEARCH BAR (Visible in EVERY section) -->
+            <div class="relative mt-2.5">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                <input type="text" id="global-search-input" oninput="handleGlobalSearch()" onfocus="handleGlobalSearch()"
+                    data-i18n-placeholder="globalSearchPlaceholder"
+                    placeholder="Search Name, Mobile, ID, Village, Invoice..."
+                    class="w-full pl-8 pr-8 py-2 rounded-xl bg-white text-slate-800 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-300 shadow-inner">
+                <button onclick="clearGlobalSearch()" id="global-search-clear" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+                <!-- Instant Search Results Dropdown -->
+                <div id="global-search-results" class="hidden absolute left-0 right-0 top-full mt-1 bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-72 overflow-y-auto z-50 divide-y divide-slate-100"></div>
+            </div>
+        </header>
+
+        <!-- MAIN CONTENT -->
+        <main id="main-content" class="flex-1 min-h-0 p-3.5 pb-6 space-y-3.5 overflow-y-auto no-scrollbar">
+
+            <!-- ================= VIEW 1: DASHBOARD ================= -->
+            <section id="view-dashboard" class="space-y-3.5">
+                <!-- Date Filter -->
+                <div class="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                    <span class="font-semibold text-slate-600"><i class="fa-regular fa-calendar mr-1.5 text-blue-600"></i><span data-i18n="filterDate">Date Filter</span></span>
+                    <input type="date" id="dash-date-filter" onchange="renderDashboard()" class="text-xs font-semibold text-blue-700 focus:outline-none bg-transparent">
+                </div>
+
+                <!-- KPI Grid -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-[11px] text-slate-500 font-medium" data-i18n="todayCollection">Today's Collection</p>
+                        <p id="dash-today-income" class="text-xl font-bold text-green-600 mt-0.5">₹0</p>
+                    </div>
+                    <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-[11px] text-slate-500 font-medium" data-i18n="monthlyRevenue">Monthly Revenue</p>
+                        <p id="dash-month-revenue" class="text-xl font-bold text-blue-700 mt-0.5">₹0</p>
+                    </div>
+                    <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-[11px] text-slate-500 font-medium" data-i18n="totalExpenses">Total Expenses</p>
+                        <p id="dash-expenses" class="text-xl font-bold text-orange-600 mt-0.5">₹0</p>
+                    </div>
+                    <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-[11px] text-slate-500 font-medium" data-i18n="netProfit">Net Profit</p>
+                        <p id="dash-net-profit" class="text-xl font-bold text-emerald-700 mt-0.5">₹0</p>
+                    </div>
+                </div>
+
+                <!-- Secondary Mini KPIs -->
+                <div class="grid grid-cols-4 gap-2 text-center">
+                    <div class="bg-blue-50 border border-blue-200 p-2 rounded-xl">
+                        <p id="dash-active-rentals" class="text-base font-bold text-blue-700">0</p>
+                        <p class="text-[10px] text-blue-800 font-medium" data-i18n="active">Active</p>
+                    </div>
+                    <div class="bg-green-50 border border-green-200 p-2 rounded-xl">
+                        <p id="dash-avail-stock" class="text-base font-bold text-green-700">0</p>
+                        <p class="text-[10px] text-green-800 font-medium" data-i18n="availStock">Available</p>
+                    </div>
+                    <div class="bg-red-50 border border-red-200 p-2 rounded-xl">
+                        <p id="dash-overdue-count" class="text-base font-bold text-red-700">0</p>
+                        <p class="text-[10px] text-red-800 font-medium" data-i18n="overdue">Overdue</p>
+                    </div>
+                    <div class="bg-orange-50 border border-orange-200 p-2 rounded-xl">
+                        <p id="dash-today-returns" class="text-base font-bold text-orange-700">0</p>
+                        <p class="text-[10px] text-orange-800 font-medium" data-i18n="todayReturns">Due Today</p>
+                    </div>
+                </div>
+
+                <!-- Pending Dues & Deposits Banner -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="bg-red-600 text-white p-3 rounded-2xl shadow-sm">
+                        <p class="text-[11px] text-red-100" data-i18n="pendingAmount">Pending Dues</p>
+                        <p id="dash-pending-amount" class="text-lg font-bold">₹0</p>
+                    </div>
+                    <div class="bg-purple-700 text-white p-3 rounded-2xl shadow-sm">
+                        <p class="text-[11px] text-purple-100" data-i18n="totalDeposits">Active Deposits</p>
+                        <p id="dash-deposits" class="text-lg font-bold">₹0</p>
+                    </div>
+                </div>
+
+                <!-- Quick Action Buttons -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button onclick="openNewRentalModal()" class="bg-blue-700 hover:bg-blue-800 active:scale-[0.98] text-white font-semibold py-3 rounded-2xl shadow-md flex items-center justify-center gap-2 text-sm">
+                        <i class="fa-solid fa-file-circle-plus"></i>
+                        <span data-i18n="newRental">New Rental</span>
+                    </button>
+                    <button onclick="openModal('expense-modal')" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold py-3 rounded-2xl shadow-sm flex items-center justify-center gap-2 text-sm">
+                        <i class="fa-solid fa-wallet text-orange-600"></i>
+                        <span data-i18n="addExpense">Add Expense</span>
+                    </button>
+                </div>
+
+                <!-- Active / Overdue Rentals List -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h2 class="font-bold text-slate-800 text-xs uppercase tracking-wider" data-i18n="activeRentalsTitle">Active & Overdue Rentals</h2>
+                        <span class="text-xs text-slate-500" id="dash-rental-count">0 active</span>
+                    </div>
+                    <div id="dashboard-rentals-list" class="space-y-3"></div>
+                </div>
+            </section>
+
+            <!-- ================= VIEW 2: CUSTOMERS ================= -->
+            <section id="view-customers" class="hidden space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="font-bold text-lg text-slate-800" data-i18n="customers">Customers</h2>
+                    <div class="flex gap-2">
+                        <button onclick="toggleArchivedCustomers()" id="btn-toggle-archived" class="bg-slate-200 text-slate-700 text-xs font-semibold px-2.5 py-2 rounded-xl">
+                            <i class="fa-solid fa-box-archive mr-1"></i><span data-i18n="archived">Archived</span>
+                        </button>
+                        <button onclick="openAddCustomerModal()" class="bg-blue-700 text-white text-xs font-semibold px-3 py-2 rounded-xl shadow flex items-center gap-1.5">
+                            <i class="fa-solid fa-user-plus"></i>
+                            <span data-i18n="addCustomer">Add</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="customers-list" class="space-y-2.5"></div>
+            </section>
+
+            <!-- ================= VIEW 3: INVENTORY ================= -->
+            <section id="view-items" class="hidden space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="font-bold text-lg text-slate-800" data-i18n="items">Inventory</h2>
+                    <button onclick="openAddItemModal()" class="bg-blue-700 text-white text-xs font-semibold px-3 py-2 rounded-xl shadow flex items-center gap-1.5">
+                        <i class="fa-solid fa-plus"></i>
+                        <span data-i18n="addItem">Add Material</span>
+                    </button>
+                </div>
+                <div id="items-list" class="space-y-2.5"></div>
+                <div class="pt-2">
+                    <h3 class="font-bold text-xs text-slate-600 uppercase tracking-wider mb-2" data-i18n="stockHistory">Stock Movement History</h3>
+                    <div id="stock-history-list" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+                </div>
+            </section>
+
+            <!-- ================= VIEW 4: RENTALS / HISTORY ================= -->
+            <section id="view-history" class="hidden space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="font-bold text-lg text-slate-800" data-i18n="rentalHistory">Rental History</h2>
+                    <button onclick="openNewRentalModal()" class="bg-blue-700 text-white text-xs font-semibold px-3 py-2 rounded-xl shadow">
+                        <i class="fa-solid fa-plus mr-1"></i><span data-i18n="newRental">New</span>
+                    </button>
+                </div>
+                <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1 text-xs">
+                    <button onclick="setHistoryFilter('all')" class="hist-filter px-3 py-1.5 rounded-full bg-blue-700 text-white font-semibold" data-f="all">All</button>
+                    <button onclick="setHistoryFilter('active')" class="hist-filter px-3 py-1.5 rounded-full bg-white border text-slate-600 font-semibold" data-f="active">Rented</button>
+                    <button onclick="setHistoryFilter('overdue')" class="hist-filter px-3 py-1.5 rounded-full bg-white border text-slate-600 font-semibold" data-f="overdue">Overdue</button>
+                    <button onclick="setHistoryFilter('returned')" class="hist-filter px-3 py-1.5 rounded-full bg-white border text-slate-600 font-semibold" data-f="returned">Returned</button>
+                </div>
+                <div id="history-list" class="space-y-2.5"></div>
+            </section>
+
+            <!-- ================= VIEW 5: REPORTS & FINANCIALS ================= -->
+            <section id="view-reports" class="hidden space-y-3.5">
+                <h2 class="font-bold text-lg text-slate-800" data-i18n="reports">Reports & Financials</h2>
+
+                <!-- Financial Summary Card -->
+                <div class="bg-gradient-to-br from-blue-700 to-blue-900 text-white p-4 rounded-2xl shadow-md space-y-3">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <p class="text-blue-200 text-xs font-medium" data-i18n="monthlySummary">Monthly Profit Summary</p>
+                            <p id="report-month-label" class="text-xs opacity-80"></p>
+                        </div>
+                        <i class="fa-solid fa-chart-pie text-2xl opacity-80"></i>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 text-center bg-white/10 p-2.5 rounded-xl text-xs">
+                        <div><p class="text-blue-200">Cash</p><p id="rep-cash" class="font-bold text-sm">₹0</p></div>
+                        <div><p class="text-blue-200">UPI</p><p id="rep-upi" class="font-bold text-sm">₹0</p></div>
+                        <div><p class="text-blue-200">Refunds</p><p id="rep-refunds" class="font-bold text-sm">₹0</p></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div><span class="text-blue-200">Expenses:</span> <b id="rep-expenses">₹0</b></div>
+                        <div class="text-right"><span class="text-blue-200">Net Profit:</span> <b id="rep-profit" class="text-green-300 text-sm">₹0</b></div>
+                    </div>
+                </div>
+
+                <!-- Pending Dues -->
+                <div>
+                    <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider mb-2" data-i18n="pendingPaymentsReport">Pending Dues Report</h3>
+                    <div id="report-pending-list" class="space-y-2"></div>
+                </div>
+
+                <!-- Recent Payments -->
+                <div>
+                    <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider mb-2" data-i18n="recentPayments">Recent Payments</h3>
+                    <div id="report-payments-list" class="space-y-1.5"></div>
+                </div>
+
+                <!-- Backup / Export / Restore -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                    <h4 class="font-bold text-sm text-slate-800" data-i18n="dataBackup">Reports & Backup</h4>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="exportBackupJSON()" class="bg-blue-700 text-white text-xs font-semibold py-2.5 rounded-xl flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-download"></i> Backup JSON
+                        </button>
+                        <button onclick="exportCSVReport()" class="bg-green-700 text-white text-xs font-semibold py-2.5 rounded-xl flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-file-csv"></i> Export CSV
+                        </button>
+                    </div>
+                    <label class="block w-full text-center bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-semibold py-2.5 rounded-xl cursor-pointer">
+                        <i class="fa-solid fa-upload mr-1"></i> Restore from JSON Backup
+                        <input type="file" accept=".json" onchange="restoreBackupJSON(event)" class="hidden">
+                    </label>
+                </div>
+            </section>
+        </main>
+
+        <!-- BOTTOM NAVIGATION -->
+        <nav class="shrink-0 w-full bg-white border-t border-slate-200 flex justify-around items-center py-1.5 px-1 z-30 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
+            <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn flex flex-col items-center p-1.5 text-blue-700 w-1/5">
+                <i class="fa-solid fa-house text-base"></i>
+                <span class="text-[10px] font-semibold mt-0.5" data-i18n="home">Home</span>
+            </button>
+            <button onclick="switchTab('customers')" id="nav-customers" class="nav-btn flex flex-col items-center p-1.5 text-slate-500 w-1/5">
+                <i class="fa-solid fa-users text-base"></i>
+                <span class="text-[10px] font-semibold mt-0.5" data-i18n="customers">Customers</span>
+            </button>
+            <button onclick="switchTab('items')" id="nav-items" class="nav-btn flex flex-col items-center p-1.5 text-slate-500 w-1/5">
+                <i class="fa-solid fa-boxes-stacked text-base"></i>
+                <span class="text-[10px] font-semibold mt-0.5" data-i18n="items">Inventory</span>
+            </button>
+            <button onclick="switchTab('history')" id="nav-history" class="nav-btn flex flex-col items-center p-1.5 text-slate-500 w-1/5">
+                <i class="fa-solid fa-file-invoice text-base"></i>
+                <span class="text-[10px] font-semibold mt-0.5" data-i18n="invoices">Rentals</span>
+            </button>
+            <button onclick="switchTab('reports')" id="nav-reports" class="nav-btn flex flex-col items-center p-1.5 text-slate-500 w-1/5">
+                <i class="fa-solid fa-chart-line text-base"></i>
+                <span class="text-[10px] font-semibold mt-0.5" data-i18n="reports">Reports</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- MODAL BACKDROP -->
+    <div id="modal-backdrop" onclick="closeAllModals()" class="fixed inset-0 bg-black/50 z-40 hidden"></div>
+
+    <!-- 1. Add/Edit Customer Modal -->
+    <div id="customer-modal" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white rounded-t-3xl p-5 z-50 hidden animate-slide-up shadow-2xl max-h-[88vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-3">
+            <h3 class="font-bold text-lg text-blue-900" id="cust-modal-title" data-i18n="addCustomer">Add Customer</h3>
+            <button onclick="closeAllModals()" class="text-slate-400 p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
+        </div>
+        <form onsubmit="saveCustomer(event)" class="space-y-3">
+            <input type="hidden" id="cust-edit-id">
+            <div>
+                <label class="text-xs font-semibold text-slate-600" data-i18n="custName">Customer Name</label>
+                <input type="text" id="cust-name" required class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none">
+            </div>
+            <div>
+                <label class="text-xs font-semibold text-slate-600" data-i18n="phone">Mobile Number (10 digits)</label>
+                <input type="tel" id="cust-phone" required pattern="[0-9]{10}" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none">
+            </div>
+            <div>
+                <label class="text-xs font-semibold text-slate-600" data-i18n="village">Village / Site Address</label>
+                <input type="text" id="cust-address" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none">
+            </div>
+            <button type="submit" class="w-full bg-blue-700 text-white font-bold py-3 rounded-xl shadow" data-i18n="save">Save</button>
+        </form>
+    </div>
+
+    <!-- 2. Customer Full Profile Modal -->
+    <div id="profile-modal" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white rounded-t-3xl p-5 z-50 hidden animate-slide-up shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-3">
+            <h3 class="font-bold text-lg text-blue-900" data-i18n="customerProfile">Customer Profile</h3>
+            <button onclick="closeAllModals()" class="text-slate-400 p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
+        </div>
+        <div id="profile-content" class="space-y-3"></div>
+    </div>
+
+    <!-- 3. Add/Edit Material Modal -->
+    <div id="item-modal" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white rounded-t-3xl p-5 z-50 hidden animate-slide-up shadow-2xl max-h-[88vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-3">
+            <h3 class="font-bold text-lg text-blue-900" id="item-modal-title" data-i18n="addItem">Add Material</h3>
+            <button onclick="closeAllModals()" class="text-slate-400 p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
+        </div>
+        <form onsubmit="saveItem(event)" class="space-y-3">
+            <input type="hidden" id="item-edit-id">
+            <div>
+                <label class="text-xs font-semibold text-slate-600" data-i18n="itemName">Material Name</label>
+                <input type="text" id="item-name" required class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="text-xs font-semibold text-slate-600" data-i18n="dailyRate">Daily Rent (₹)</label>
+                    <input type="number" id="item-rate" required min="1" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-slate-600" data-i18n="defaultDeposit">Deposit / Unit (₹)</label>
+                    <input type="number" id="item-deposit" required min="0" class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none">
+                </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+                <div>
+                    <label class="text-xs font-semibold text-slate-600">Total Stock</label>
+                    <input type="number" id="item-stock" required min="0" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-slate-600">Damaged</label>
+                    <input type="number" id="item-damaged" required min="0" value="0" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-slate-600">Missing</label>
+                    <input type="number" id="item-missing" required min="0" value="0" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+            </div>
+            <button type="submit" class="w-full bg-blue-700 text-white font-bold py-3 rounded-xl shadow" data-i18n="save">Save</button>
+        </form>
+    </div>
+
+    <!-- 4. New Multi-Item Rental / Billing Modal -->
+    <div id="rental-modal" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white rounded-t-3xl p-5 z-50 hidden animate-slide-up shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-3">
+            <h3 class="font-bold text-lg text-blue-900" data-i18n="newRental">New Rental / Bill</h3>
+            <button onclick="closeAllModals()" class="text-slate-400 p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
+        </div>
+        <form onsubmit="saveRental(event)" class="space-y-3">
+            <div>
+                <label class="text-xs font-semibold text-slate-600" data-i18n="selectCustomer">Select Customer</label>
+                <select id="rent-customer" required class="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"></select>
+            </div>
+            <div class="space-y-2">
+                <div class="flex justify-between items-center">
+                    <label class="text-xs font-semibold text-slate-600" data-i18n="materials">Materials</label>
+                    <button type="button" onclick="addRentalItemRow()" class="text-xs text-blue-700 font-bold"><i class="fa-solid fa-plus-circle mr-1"></i>Add Row</button>
+                </div>
+                <div id="rent-items-container" class="space-y-2"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="text-xs font-semibold text-slate-600" data-i18n="startDate">Start Date</label>
+                    <input type="date" id="rent-start" required class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-slate-600" data-i18n="expectedReturn">Expected Return</label>
+                    <input type="date" id="rent-return" required class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="text-xs font-semibold text-slate-600" data-i18n="deposit">Deposit Collected (₹)</label>
+                    <input type="number" id="rent-deposit" required min="0" value="0" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-slate-600" data-i18n="advancePaid">Advance Paid (₹)</label>
+                    <input type="number" id="rent-paid-now" required min="0" value="0" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+            </div>
+            <div>
+                <label class="text-xs font-semibold text-slate-600">Payment Mode</label>
+                <select id="rent-pay-mode" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                    <option value="Cash">Cash</option>
+                    <option value="UPI">UPI</option>
+                </select>
+            </div>
+            <div class="bg-blue-50 border border-blue-200 p-3 rounded-xl flex justify-between items-center text-sm">
+                <span class="text-blue-800 font-semibold">Daily Rent Total:</span>
+                <span id="rent-daily-preview" class="font-bold text-blue-700 text-base">₹0 / day</span>
+            </div>
+            <button type="submit" class="w-full bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow" data-i18n="createRental">Create Rental & Invoice</button>
+        </form>
+    </div>
+
+    <!-- 5. Settle / Payment / Partial & Damaged Return Modal -->
+    <div id="settle-modal" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white rounded-t-3xl p-5 z-50 hidden animate-slide-up shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-3">
+            <h3 class="font-bold text-lg text-blue-900" data-i18n="billAndReturn">Payment & Return</h3>
+            <button onclick="closeAllModals()" class="text-slate-400 p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
+        </div>
+        <div id="settle-details" class="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs space-y-1 mb-3"></div>
+        <form onsubmit="recordSettlement(event)" class="space-y-3">
+            <input type="hidden" id="settle-rental-id">
+            <div id="settle-return-rows" class="space-y-2"></div>
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="text-xs font-semibold text-slate-600">Late Fee (₹)</label>
+                    <input type="number" id="settle-late-fee" min="0" value="0" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-slate-600">Deposit Refund (₹)</label>
+                    <input type="number" id="settle-refund" min="0" value="0" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="text-xs font-semibold text-slate-600">Payment Received (₹)</label>
+                    <input type="number" id="settle-amount" min="0" value="0" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-slate-600">Mode</label>
+                    <select id="settle-pay-mode" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                        <option value="Cash">Cash</option>
+                        <option value="UPI">UPI</option>
+                    </select>
+                </div>
+            </div>
+            <button type="submit" class="w-full bg-green-600 text-white font-bold py-3 rounded-xl shadow">Save Settlement</button>
+        </form>
+    </div>
+
+    <!-- 6. Add Expense Modal -->
+    <div id="expense-modal" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white rounded-t-3xl p-5 z-50 hidden animate-slide-up shadow-2xl">
+        <div class="flex justify-between items-center mb-3">
+            <h3 class="font-bold text-lg text-blue-900" data-i18n="addExpense">Add Expense</h3>
+            <button onclick="closeAllModals()" class="text-slate-400 p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
+        </div>
+        <form onsubmit="saveExpense(event)" class="space-y-3">
+            <input type="text" id="exp-title" required placeholder="e.g. Fuel, Labour, Repair" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+            <div class="grid grid-cols-2 gap-2.5">
+                <input type="number" id="exp-amount" required min="1" placeholder="Amount (₹)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+                <input type="date" id="exp-date" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm">
+            </div>
+            <button type="submit" class="w-full bg-orange-600 text-white font-bold py-3 rounded-xl shadow">Save Expense</button>
+        </form>
+    </div>
+
+    <!-- 7. WhatsApp Template Picker Modal -->
+    <div id="wa-modal" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white rounded-t-3xl p-5 z-50 hidden animate-slide-up shadow-2xl max-h-[85vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-3">
+            <h3 class="font-bold text-lg text-green-700"><i class="fa-brands fa-whatsapp mr-1.5"></i>WhatsApp Message</h3>
+            <button onclick="closeAllModals()" class="text-slate-400 p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
+        </div>
+        <div id="wa-templates-list" class="space-y-2"></div>
+    </div>
+
+    <!-- 8. Settings / Security / Audit Log Modal -->
+    <div id="settings-modal" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white rounded-t-3xl p-5 z-50 hidden animate-slide-up shadow-2xl max-h-[88vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-3">
+            <h3 class="font-bold text-lg text-blue-900">Settings, Security & Audit</h3>
+            <button onclick="closeAllModals()" class="text-slate-400 p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
+        </div>
+        <div class="space-y-3 text-xs">
+            <div id="owner-pin-settings" class="bg-blue-50 p-3 rounded-xl border border-blue-200 space-y-2">
+                <p class="font-bold text-blue-900">Change Login PINs (Owner Only)</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="text" id="set-owner-pin" placeholder="Owner PIN" class="px-3 py-2 rounded-lg border border-slate-300 bg-white">
+                    <input type="text" id="set-emp-pin" placeholder="Employee PIN" class="px-3 py-2 rounded-lg border border-slate-300 bg-white">
+                </div>
+                <button onclick="updatePins()" class="w-full bg-blue-700 text-white font-semibold py-2 rounded-lg">Update PINs</button>
+            </div>
+            <div>
+                <p class="font-bold text-slate-700 mb-1.5">Recent Audit Logs</p>
+                <div id="audit-logs-list" class="space-y-1 max-h-48 overflow-y-auto bg-slate-50 p-2 rounded-xl border border-slate-200"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl z-50 hidden"></div>
+
+    <script>
+        // ================= 1. BILINGUAL DICTIONARY =================
+        const i18n = {
+            en: {
+                offlineReady: "Offline Ready", home: "Home", customers: "Customers", items: "Inventory",
+                invoices: "Rentals", reports: "Reports", filterDate: "Date Filter",
+                todayCollection: "Today's Collection", monthlyRevenue: "Monthly Revenue",
+                totalExpenses: "Total Expenses", netProfit: "Net Profit", active: "Active",
+                availStock: "Available", overdue: "Overdue", todayReturns: "Due Today",
+                pendingAmount: "Pending Dues", totalDeposits: "Active Deposits",
+                newRental: "New Rental", addExpense: "Add Expense",
+                activeRentalsTitle: "Active & Overdue Rentals", archived: "Archived",
+                addCustomer: "Add Customer", addItem: "Add Material", stockHistory: "Stock Movement History",
+                rentalHistory: "Rental History", monthlySummary: "Monthly Profit Summary",
+                pendingPaymentsReport: "Pending Dues Report", recentPayments: "Recent Payments",
+                dataBackup: "Reports & Backup", custName: "Customer Name", phone: "Mobile Number",
+                village: "Village / Site Address", save: "Save", customerProfile: "Customer Profile",
+                itemName: "Material Name", dailyRate: "Daily Rent (₹)", defaultDeposit: "Deposit / Unit (₹)",
+                selectCustomer: "Select Customer", materials: "Materials", startDate: "Start Date",
+                expectedReturn: "Expected Return", deposit: "Deposit (₹)", advancePaid: "Advance Paid (₹)",
+                createRental: "Create Rental & Invoice", billAndReturn: "Payment & Return",
+                globalSearchPlaceholder: "Search Name, Mobile, ID, Village, Invoice..."
+            },
+            te: {
+                offlineReady: "ఆఫ్‌లైన్ సిద్ధం", home: "హోమ్", customers: "కస్టమర్లు", items: "స్టాక్",
+                invoices: "అద్దెలు", reports: "రిపోర్ట్స్", filterDate: "తేదీ ఫిల్టర్",
+                todayCollection: "నేటి వసూలు", monthlyRevenue: "నెలవారీ ఆదాయం",
+                totalExpenses: "మొత్తం ఖర్చులు", netProfit: "నికర లాభం", active: "నడుస్తున్నవి",
+                availStock: "అందుబాటులో", overdue: "గడువు మించినవి", todayReturns: "నేటి రిటర్న్",
+                pendingAmount: "బాకీ మొత్తం", totalDeposits: "డిపాజిట్లు",
+                newRental: "కొత్త అద్దె", addExpense: "ఖర్చు చేర్చు",
+                activeRentalsTitle: "నడుస్తున్న & గడువు మించిన అద్దెలు", archived: "ఆర్కైవ్",
+                addCustomer: "కస్టమర్ చేర్చు", addItem: "వస్తువు చేర్చు", stockHistory: "స్టాక్ మార్పుల చరిత్ర",
+                rentalHistory: "అద్దెల చరిత్ర", monthlySummary: "నెలవారీ లాభం వివరాలు",
+                pendingPaymentsReport: "బాకీ ఉన్న కస్టమర్లు", recentPayments: "ఇటీవలి చెల్లింపులు",
+                dataBackup: "రిపోర్ట్స్ & బ్యాకప్", custName: "కస్టమర్ పేరు", phone: "మొబైల్ నంబర్",
+                village: "గ్రామం / సైట్ చిరునామా", save: "సేవ్ చేయండి", customerProfile: "కస్టమర్ ప్రొఫైల్",
+                itemName: "వస్తువు పేరు", dailyRate: "రోజువారీ అద్దె (₹)", defaultDeposit: "డిపాజిట్ / 1 (₹)",
+                selectCustomer: "కస్టమర్ ఎంచుకోండి", materials: "సామాగ్రి", startDate: "ప్రారంభ తేదీ",
+                expectedReturn: "తిరిగి ఇచ్చే తేదీ", deposit: "డిపాజిట్ (₹)", advancePaid: "అడ్వాన్స్ చెల్లింపు (₹)",
+                createRental: "అద్దె & బిల్లు నమోదు", billAndReturn: "పేమెంట్ & రిటర్న్",
+                globalSearchPlaceholder: "పేరు, మొబైల్, ID, గ్రామం, ఇన్‌వాయిస్..."
+            }
+        };
+
+        let currentLang = localStorage.getItem('rent360_lang') || 'en';
+        let currentRole = sessionStorage.getItem('rent360_role') || null;
+        let showArchived = false;
+        let historyFilter = 'all';
+
+        // ================= 2. DEFAULT DATA (NO FAKE CUSTOMERS) =================
+        const DEFAULT_ITEMS = [
+            { id: 'ITM-1', name: 'Concrete Box', rate: 50, deposit: 500, stock: 50, damaged: 0, missing: 0 },
+            { id: 'ITM-2', name: 'Gedangchi', rate: 40, deposit: 500, stock: 50, damaged: 0, missing: 0 },
+            { id: 'ITM-3', name: 'Tadika', rate: 40, deposit: 500, stock: 50, damaged: 0, missing: 0 },
+            { id: 'ITM-4', name: 'Ginnelu', rate: 20, deposit: 100, stock: 100, damaged: 0, missing: 0 }
+        ];
+
+        const EMPTY_DB = {
+            customers: [],
+            items: JSON.parse(JSON.stringify(DEFAULT_ITEMS)),
+            rentals: [],
+            payments: [],
+            expenses: [],
+            stockLogs: [],
+            auditLogs: [],
+            settings: { ownerPin: '1234', empPin: '0000' }
+        };
+
+        // ================= 3. INDEXEDDB STORAGE + AUTO-MIGRATION =================
+        const IDB_NAME = 'RENT360_DB_V2';
+        const IDB_STORE = 'state';
+        let idb = null;
+        let db = JSON.parse(JSON.stringify(EMPTY_DB));
+
+        function openIDB() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open(IDB_NAME, 1);
+                req.onupgradeneeded = (e) => {
+                    const d = e.target.result;
+                    if (!d.objectStoreNames.contains(IDB_STORE)) {
+                        d.createObjectStore(IDB_STORE);
+                    }
+                };
+                req.onsuccess = (e) => { idb = e.target.result; resolve(idb); };
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        function idbGet(key) {
+            return new Promise((resolve) => {
+                const tx = idb.transaction(IDB_STORE, 'readonly');
+                const req = tx.objectStore(IDB_STORE).get(key);
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => resolve(null);
+            });
+        }
+
+        function idbSet(key, val) {
+            return new Promise((resolve) => {
+                const tx = idb.transaction(IDB_STORE, 'readwrite');
+                tx.objectStore(IDB_STORE).put(val, key);
+                tx.oncomplete = () => resolve();
+            });
+        }
+
+        async function initDB() {
+            await openIDB();
+            const existing = await idbGet('main');
+            if (existing) {
+                db = existing;
+            } else {
+                // Safe Migration from v1 localStorage ('rent360_db')
+                const legacy = localStorage.getItem('rent360_db');
+                if (legacy) {
+                    try {
+                        const old = JSON.parse(legacy);
+                        db.customers = (old.customers || []).map((c, idx) => ({
+                            id: c.id || 'CUST-' + (1001 + idx),
+                            name: c.name, phone: c.phone, address: c.address || '',
+                            archived: false, createdAt: todayISO()
+                        }));
+                        // Preserve legacy items and ensure required 4 materials exist
+                        const legacyItems = (old.items || []).map(i => ({
+                            id: i.id, name: i.name, rate: Number(i.rate), deposit: Number(i.deposit || 0),
+                            stock: Number(i.stock || 0), damaged: 0, missing: 0
+                        }));
+                        DEFAULT_ITEMS.forEach(def => {
+                            if (!legacyItems.some(x => x.name.toLowerCase() === def.name.toLowerCase())) {
+                                legacyItems.push(def);
+                            }
+                        });
+                        db.items = legacyItems;
+                        db.rentals = (old.rentals || []).map((r, idx) => ({
+                            id: r.id, invoiceNo: 'INV-' + (1001 + idx), customerId: r.customerId,
+                            items: [{ itemId: r.itemId, qty: Number(r.qty), returnedQty: r.status === 'returned' ? Number(r.qty) : 0, rate: (legacyItems.find(x => x.id === r.itemId) || { rate: 0 }).rate }],
+                            deposit: Number(r.deposit || 0), refunded: 0, lateFee: 0,
+                            startDate: r.startDate, returnDate: r.returnDate,
+                            paid: Number(r.paid || 0), status: r.status || 'active'
+                        }));
+                        db.payments = (old.payments || []).map(p => ({ ...p, mode: 'Cash', type: 'payment' }));
+                        logAudit('SYSTEM', 'Migrated data safely from RENT360 v1 localStorage');
+                    } catch (e) { console.error('Migration error', e); }
+                }
+                await saveDB();
+            }
+        }
+
+        async function saveDB() {
+            if (idb) await idbSet('main', db);
+            renderAll();
+        }
+
+        function logAudit(action, detail) {
+            db.auditLogs.unshift({
+                id: 'AUD-' + Date.now() + Math.floor(Math.random() * 99),
+                role: currentRole || 'system',
+                action, detail,
+                time: new Date().toLocaleString('en-IN')
+            });
+            if (db.auditLogs.length > 200) db.auditLogs.pop();
+        }
+
+        // ================= 4. HELPERS & CALCULATIONS =================
+        function localISO(d) { return new Date(d - d.getTimezoneOffset() * 60000).toISOString().split('T')[0]; }
+        function todayISO() { return localISO(new Date()); }
+        function offsetDate(days) {
+            const d = new Date(); d.setDate(d.getDate() + days);
+            return localISO(d);
+        }
+        function calculateDays(startDateStr, endDateStr) {
+            const start = new Date(startDateStr);
+            const end = new Date(endDateStr || todayISO());
+            const diff = Math.floor((end - start) / 86400000) + 1;
+            return Math.max(1, diff);
+        }
+        function getItemRentedQty(itemId) {
+            let total = 0;
+            db.rentals.filter(r => r.status !== 'returned').forEach(r => {
+                (r.items || []).forEach(line => {
+                    if (line.itemId === itemId) total += Math.max(0, Number(line.qty) - Number(line.returnedQty || 0));
+                });
+            });
+            return total;
+        }
+        function getRentalFinancials(r) {
+            const customer = db.customers.find(c => c.id === r.customerId) || { name: 'Unknown', phone: '', address: '', id: '' };
+            const days = calculateDays(r.startDate, r.status === 'returned' ? r.actualReturnDate : todayISO());
+            let dailyRent = 0;
+            let itemsSummary = [];
+            (r.items || []).forEach(line => {
+                const it = db.items.find(x => x.id === line.itemId) || { name: 'Item', rate: line.rate || 0 };
+                const rate = Number(line.rate || it.rate || 0);
+                dailyRent += rate * Number(line.qty);
+                const pendingQty = Math.max(0, Number(line.qty) - Number(line.returnedQty || 0));
+                itemsSummary.push(`${it.name} (${line.qty}${pendingQty !== Number(line.qty) ? `, ${pendingQty} out` : ''})`);
+            });
+            const rentTotal = dailyRent * days;
+            const totalBill = rentTotal + Number(r.lateFee || 0);
+            const balanceDue = Math.max(0, totalBill - Number(r.paid || 0));
+            const today = todayISO();
+            const isOverdue = r.status !== 'returned' && r.returnDate < today;
+            const isDueSoon = r.status !== 'returned' && !isOverdue && r.returnDate <= offsetDate(1);
+            let badge = { cls: 'bg-blue-100 text-blue-700', text: 'RENTED' };
+            if (r.status === 'returned') badge = { cls: 'bg-slate-200 text-slate-700', text: 'RETURNED' };
+            else if (isOverdue) badge = { cls: 'bg-red-100 text-red-700', text: 'OVERDUE' };
+            else if (isDueSoon) badge = { cls: 'bg-orange-100 text-orange-700', text: 'DUE SOON' };
+            return { customer, days, dailyRent, rentTotal, totalBill, balanceDue, isOverdue, isDueSoon, badge, itemsSummary: itemsSummary.join(', ') };
+        }
+
+        // ================= 5. LOGIN & ROLE ACCESS =================
+        let selectedRole = 'owner';
+        function selectLoginRole(role) {
+            selectedRole = role;
+            document.getElementById('role-btn-owner').className = role === 'owner' ? 'flex-1 py-2 rounded-lg bg-blue-700 text-white shadow' : 'flex-1 py-2 rounded-lg text-slate-600';
+            document.getElementById('role-btn-employee').className = role === 'employee' ? 'flex-1 py-2 rounded-lg bg-blue-700 text-white shadow' : 'flex-1 py-2 rounded-lg text-slate-600';
+            document.getElementById('login-pin-label').textContent = role === 'owner' ? 'Owner PIN' : 'Employee PIN';
+        }
+        function handleLogin(e) {
+            e.preventDefault();
+            const pin = document.getElementById('login-pin').value.trim();
+            const ok = (selectedRole === 'owner' && pin === db.settings.ownerPin) ||
+                       (selectedRole === 'employee' && pin === db.settings.empPin);
+            if (!ok) { showToast('Invalid PIN!'); return; }
+            currentRole = selectedRole;
+            sessionStorage.setItem('rent360_role', currentRole);
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('owner-pin-settings').classList.toggle('hidden', currentRole !== 'owner');
+            logAudit('LOGIN', `${currentRole} logged in`);
+            saveDB();
+        }
+        function logout() {
+            sessionStorage.removeItem('rent360_role');
+            currentRole = null;
+            document.getElementById('login-pin').value = '';
+            document.getElementById('login-screen').classList.remove('hidden');
+        }
+        function updatePins() {
+            if (currentRole !== 'owner') return showToast('Owner only!');
+            const op = document.getElementById('set-owner-pin').value.trim();
+            const ep = document.getElementById('set-emp-pin').value.trim();
+            if (op) db.settings.ownerPin = op;
+            if (ep) db.settings.empPin = ep;
+            logAudit('SECURITY', 'Updated login PINs');
+            saveDB();
+            showToast('PINs updated!');
+        }
+
+        // ================= 6. GLOBAL SEARCH =================
+        function handleGlobalSearch() {
+            const q = (document.getElementById('global-search-input').value || '').trim().toLowerCase();
+            const resEl = document.getElementById('global-search-results');
+            const clrBtn = document.getElementById('global-search-clear');
+            clrBtn.classList.toggle('hidden', !q);
+            if (!q) { resEl.classList.add('hidden'); return; }
+
+            const matches = new Set();
+            const results = [];
+            db.customers.forEach(c => {
+                if (c.name.toLowerCase().includes(q) || c.phone.includes(q) || c.id.toLowerCase().includes(q) || (c.address || '').toLowerCase().includes(q)) {
+                    matches.add(c.id);
+                    results.push({ c, matchTag: c.address || c.id });
+                }
+            });
+            db.rentals.forEach(r => {
+                if ((r.invoiceNo || '').toLowerCase().includes(q) && !matches.has(r.customerId)) {
+                    const c = db.customers.find(x => x.id === r.customerId);
+                    if (c) { matches.add(c.id); results.push({ c, matchTag: r.invoiceNo }); }
+                }
+            });
+
+            if (results.length === 0) {
+                resEl.innerHTML = `<div class="p-3 text-xs text-slate-400 text-center">No matching customers found</div>`;
+            } else {
+                resEl.innerHTML = results.slice(0, 8).map(({ c, matchTag }) => `
+                    <button onclick="openCustomerProfile('${c.id}'); clearGlobalSearch();" class="w-full text-left p-3 hover:bg-blue-50 flex items-center justify-between">
+                        <div>
+                            <p class="font-bold text-xs text-slate-800">${c.name} <span class="text-[10px] text-blue-600 font-normal">(${c.id})</span></p>
+                            <p class="text-[11px] text-slate-500">${c.phone} • ${matchTag}</p>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-slate-300 text-xs"></i>
+                    </button>
+                `).join('');
+            }
+            resEl.classList.remove('hidden');
+        }
+        function clearGlobalSearch() {
+            document.getElementById('global-search-input').value = '';
+            document.getElementById('global-search-results').classList.add('hidden');
+            document.getElementById('global-search-clear').classList.add('hidden');
+        }
+
+        // ================= 7. CALL & WHATSAPP TEMPLATES =================
+        function cleanPhone(p) {
+            const digits = (p || '').replace(/\D/g, '');
+            return digits.length === 10 ? '91' + digits : digits;
+        }
+        function openWhatsAppModal(customerId, rentalId) {
+            const c = db.customers.find(x => x.id === customerId);
+            if (!c) return;
+            const r = rentalId ? db.rentals.find(x => x.id === rentalId) : null;
+            const f = r ? getRentalFinancials(r) : null;
+            const waPhone = cleanPhone(c.phone);
+            const isTe = currentLang === 'te';
+
+            const templates = [
+                {
+                    title: isTe ? 'అద్దె నిర్ధారణ (Rental Confirmation)' : 'Rental Confirmation',
+                    msg: isTe
+                        ? `నమస్కారం ${c.name}, RENT360 వద్ద మీ అద్దె (${r ? r.invoiceNo : ''}) నమోదైంది. సామాగ్రి: ${f ? f.itemsSummary : ''}. రోజువారీ అద్దె: ₹${f ? f.dailyRent : 0}.`
+                        : `Hello ${c.name}, your rental (${r ? r.invoiceNo : ''}) is confirmed with RENT360. Items: ${f ? f.itemsSummary : ''}. Daily Rent: ₹${f ? f.dailyRent : 0}.`
+                },
+                {
+                    title: isTe ? 'ఇన్‌వాయిస్ వివరాలు (Invoice Details)' : 'Invoice Details',
+                    msg: isTe
+                        ? `RENT360 ఇన్‌వాయిస్ ${r ? r.invoiceNo : ''}: ${c.name}, మొత్తం బిల్లు: ₹${f ? f.totalBill : 0}, చెల్లించినది: ₹${r ? r.paid : 0}, బాకీ: ₹${f ? f.balanceDue : 0}.`
+                        : `RENT360 Invoice ${r ? r.invoiceNo : ''} for ${c.name}. Total Bill: ₹${f ? f.totalBill : 0}, Paid: ₹${r ? r.paid : 0}, Balance Due: ₹${f ? f.balanceDue : 0}.`
+                },
+                {
+                    title: isTe ? 'పేమెంట్ అందింది (Payment Received)' : 'Payment Received',
+                    msg: isTe
+                        ? `ధన్యవాదాలు ${c.name}! మీ చెల్లింపు ₹${r ? r.paid : 0} అందింది. మిగిలిన బాకీ: ₹${f ? f.balanceDue : 0}. - RENT360`
+                        : `Thank you ${c.name}! We received your payment (Total Paid: ₹${r ? r.paid : 0}). Remaining Due: ₹${f ? f.balanceDue : 0}. - RENT360`
+                },
+                {
+                    title: isTe ? 'బాకీ రిమైండర్ (Pending Payment Reminder)' : 'Pending Payment Reminder',
+                    msg: isTe
+                        ? `నమస్కారం ${c.name}, మీ RENT360 ఖాతాలో ₹${f ? f.balanceDue : 0} బాకీ ఉంది. దయచేసి వీలైనంత త్వరగా చెల్లించగలరు.`
+                        : `Hello ${c.name}, gentle reminder that ₹${f ? f.balanceDue : 0} is pending for your rental (${r ? r.invoiceNo : ''}). Kindly settle soon. - RENT360`
+                },
+                {
+                    title: isTe ? 'గడువు మించింది (Overdue Reminder)' : 'Overdue Reminder',
+                    msg: isTe
+                        ? `నమస్కారం ${c.name}, మీ అద్దె (${r ? r.invoiceNo : ''}) రిటర్న్ తేదీ ${r ? r.returnDate : ''} దాటిపోయింది. దయచేసి సామాగ్రిని తిరిగి ఇవ్వండి.`
+                        : `Hello ${c.name}, your rental (${r ? r.invoiceNo : ''}) was due on ${r ? r.returnDate : ''} and is now overdue. Please return items and settle ₹${f ? f.balanceDue : 0}.`
+                },
+                {
+                    title: isTe ? 'రిటర్న్ రిమైండర్ (Return Reminder)' : 'Return Reminder',
+                    msg: isTe
+                        ? `నమస్కారం ${c.name}, మీ సామాగ్రి తిరిగి ఇచ్చే తేదీ: ${r ? r.returnDate : ''}. - RENT360`
+                        : `Hello ${c.name}, reminder to return rented materials (${f ? f.itemsSummary : ''}) on ${r ? r.returnDate : ''}. - RENT360`
+                },
+                {
+                    title: isTe ? 'డిపాజిట్ రీఫండ్ (Deposit Refund)' : 'Deposit Refund Confirmation',
+                    msg: isTe
+                        ? `నమస్కారం ${c.name}, మీ డిపాజిట్ ₹${r ? (r.refunded || r.deposit) : 0} తిరిగి చెల్లించబడింది. ధన్యవాదాలు! - RENT360`
+                        : `Hello ${c.name}, your deposit refund of ₹${r ? (r.refunded || r.deposit) : 0} for ${r ? r.invoiceNo : ''} has been processed. Thank you! - RENT360`
+                }
+            ];
+
+            document.getElementById('wa-templates-list').innerHTML = templates.map(t => `
+                <a href="https://wa.me/${waPhone}?text=${encodeURIComponent(t.msg)}" target="_blank" rel="noopener"
+                    class="block p-3 rounded-xl border border-green-200 bg-green-50 hover:bg-green-100">
+                    <p class="font-bold text-xs text-green-800">${t.title}</p>
+                    <p class="text-[11px] text-slate-600 mt-0.5 line-clamp-2">${t.msg}</p>
+                </a>
+            `).join('');
+            openModal('wa-modal');
+        }
+
+        // ================= 8. RENDERING =================
+        function applyTranslations() {
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const k = el.getAttribute('data-i18n');
+                if (i18n[currentLang][k]) el.textContent = i18n[currentLang][k];
+            });
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const k = el.getAttribute('data-i18n-placeholder');
+                if (i18n[currentLang][k]) el.placeholder = i18n[currentLang][k];
+            });
+            document.getElementById('lang-label').textContent = currentLang === 'en' ? 'తెలుగు' : 'English';
+        }
+        function toggleLanguage() {
+            currentLang = currentLang === 'en' ? 'te' : 'en';
+            localStorage.setItem('rent360_lang', currentLang);
+            applyTranslations();
+            renderAll();
+        }
+        function renderAll() {
+            applyTranslations();
+            renderDashboard();
+            renderCustomers();
+            renderItems();
+            renderHistory();
+            renderReports();
+            renderAuditLogs();
+        }
+
+        function renderDashboard() {
+            const dateInput = document.getElementById('dash-date-filter');
+            if (!dateInput.value) dateInput.value = todayISO();
+            const selDate = dateInput.value;
+            const selMonth = selDate.slice(0, 7);
+
+            const todayCol = db.payments.filter(p => p.date === selDate && p.type !== 'refund').reduce((s, p) => s + Number(p.amount), 0);
+            const monthRev = db.payments.filter(p => (p.date || '').startsWith(selMonth) && p.type !== 'refund').reduce((s, p) => s + Number(p.amount), 0);
+            const monthExp = db.expenses.filter(e => (e.date || '').startsWith(selMonth)).reduce((s, e) => s + Number(e.amount), 0);
+            const active = db.rentals.filter(r => r.status !== 'returned');
+            let pending = 0, deposits = 0, overdue = 0, dueToday = 0;
+            active.forEach(r => {
+                const f = getRentalFinancials(r);
+                pending += f.balanceDue;
+                deposits += Math.max(0, Number(r.deposit || 0) - Number(r.refunded || 0));
+                if (f.isOverdue) overdue++;
+                if (r.returnDate === todayISO()) dueToday++;
+            });
+            let totalAvail = 0;
+            db.items.forEach(i => totalAvail += Math.max(0, Number(i.stock) - Number(i.damaged || 0) - Number(i.missing || 0) - getItemRentedQty(i.id)));
+
+            document.getElementById('dash-today-income').textContent = `₹${todayCol.toLocaleString('en-IN')}`;
+            document.getElementById('dash-month-revenue').textContent = `₹${monthRev.toLocaleString('en-IN')}`;
+            document.getElementById('dash-expenses').textContent = `₹${monthExp.toLocaleString('en-IN')}`;
+            document.getElementById('dash-net-profit').textContent = `₹${(monthRev - monthExp).toLocaleString('en-IN')}`;
+            document.getElementById('dash-active-rentals').textContent = active.length;
+            document.getElementById('dash-avail-stock').textContent = totalAvail;
+            document.getElementById('dash-overdue-count').textContent = overdue;
+            document.getElementById('dash-today-returns').textContent = dueToday;
+            document.getElementById('dash-pending-amount').textContent = `₹${pending.toLocaleString('en-IN')}`;
+            document.getElementById('dash-deposits').textContent = `₹${deposits.toLocaleString('en-IN')}`;
+            document.getElementById('dash-rental-count').textContent = `${active.length} active`;
+
+            const listEl = document.getElementById('dashboard-rentals-list');
+            if (active.length === 0) {
+                listEl.innerHTML = `<div class="bg-white p-6 rounded-2xl text-center text-slate-400 text-xs border border-dashed border-slate-300">No active rentals yet. Tap "New Rental" to start!</div>`;
+                return;
+            }
+            listEl.innerHTML = active.map(r => rentalCardHTML(r)).join('');
+        }
+
+        function rentalCardHTML(r) {
+            const f = getRentalFinancials(r);
+            return `
+            <div class="bg-white p-3.5 rounded-2xl shadow-sm border ${f.isOverdue ? 'border-red-300' : 'border-slate-100'} space-y-2.5">
+                <div class="flex justify-between items-start gap-2">
+                    <div onclick="openCustomerProfile('${f.customer.id}')" class="cursor-pointer">
+                        <h3 class="font-bold text-slate-800 text-sm">${f.customer.name} <span class="text-[10px] text-blue-600 font-semibold">(${r.invoiceNo})</span></h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5">${f.itemsSummary}</p>
+                        <p class="text-[10px] text-slate-400">₹${f.dailyRent}/day • ${f.days} day(s) • Return: ${r.returnDate}</p>
+                    </div>
+                    <span class="${f.badge.cls} text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">${f.badge.text}</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 text-center bg-slate-50 p-2 rounded-xl text-[11px]">
+                    <div><p class="text-purple-700 font-semibold">Deposit</p><p class="font-bold text-purple-800">₹${r.deposit}</p></div>
+                    <div><p class="text-green-700 font-semibold">Paid</p><p class="font-bold text-green-700">₹${r.paid}</p></div>
+                    <div><p class="text-red-600 font-semibold">Due</p><p class="font-bold text-red-600">₹${f.balanceDue}</p></div>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-0.5">
+                    <div class="flex gap-1.5">
+                        <a href="tel:${f.customer.phone}" class="bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1.5 rounded-lg text-xs font-semibold"><i class="fa-solid fa-phone mr-1"></i>Call</a>
+                        <button onclick="openWhatsAppModal('${f.customer.id}','${r.id}')" class="bg-green-50 text-green-700 border border-green-200 px-2.5 py-1.5 rounded-lg text-xs font-semibold"><i class="fa-brands fa-whatsapp mr-1"></i>WA</button>
+                    </div>
+                    ${r.status !== 'returned' ? `<button onclick="openSettleModal('${r.id}')" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm">Pay / Return</button>` : `<span class="text-[11px] text-slate-400 font-semibold">Closed</span>`}
+                </div>
+            </div>`;
+        }
+
+        function renderCustomers() {
+            const list = db.customers.filter(c => Boolean(c.archived) === showArchived);
+            const el = document.getElementById('customers-list');
+            document.getElementById('btn-toggle-archived').className = showArchived ? 'bg-blue-700 text-white text-xs font-semibold px-2.5 py-2 rounded-xl' : 'bg-slate-200 text-slate-700 text-xs font-semibold px-2.5 py-2 rounded-xl';
+            if (list.length === 0) {
+                el.innerHTML = `<div class="bg-white p-6 rounded-2xl text-center text-slate-400 text-xs border border-dashed">${showArchived ? 'No archived customers.' : 'No customers yet. Tap Add!'}</div>`;
+                return;
+            }
+            el.innerHTML = list.map(c => {
+                const due = db.rentals.filter(r => r.customerId === c.id).reduce((s, r) => s + getRentalFinancials(r).balanceDue, 0);
+                return `
+                <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100 flex items-center justify-between gap-2">
+                    <div onclick="openCustomerProfile('${c.id}')" class="cursor-pointer flex-1">
+                        <h4 class="font-bold text-slate-800 text-sm">${c.name} <span class="text-[10px] text-slate-400 font-normal">${c.id}</span></h4>
+                        <p class="text-xs text-slate-500">${c.phone} • ${c.address || '-'}</p>
+                        ${due > 0 ? `<span class="inline-block mt-1 text-[10px] bg-red-100 text-red-700 font-bold px-2 py-0.5 rounded-full">Due: ₹${due}</span>` : ''}
+                    </div>
+                    <div class="flex gap-1.5 shrink-0">
+                        <a href="tel:${c.phone}" class="bg-blue-50 text-blue-700 w-9 h-9 rounded-full flex items-center justify-center border border-blue-200"><i class="fa-solid fa-phone text-xs"></i></a>
+                        <button onclick="openWhatsAppModal('${c.id}')" class="bg-green-50 text-green-700 w-9 h-9 rounded-full flex items-center justify-center border border-green-200"><i class="fa-brands fa-whatsapp text-sm"></i></button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderItems() {
+            const el = document.getElementById('items-list');
+            el.innerHTML = db.items.map(i => {
+                const rented = getItemRentedQty(i.id);
+                const avail = Math.max(0, Number(i.stock) - Number(i.damaged || 0) - Number(i.missing || 0) - rented);
+                return `
+                <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100 space-y-2">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <h4 class="font-bold text-slate-800 text-sm">${i.name}</h4>
+                            <p class="text-xs text-blue-700 font-semibold">₹${i.rate}/day • Deposit: ₹${i.deposit || 0}</p>
+                        </div>
+                        <button onclick="openEditItemModal('${i.id}')" class="text-xs text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg font-semibold">Edit</button>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1.5 text-center text-[10px]">
+                        <div class="bg-green-50 text-green-800 p-1.5 rounded-lg"><b>${avail}</b><br>Available</div>
+                        <div class="bg-blue-50 text-blue-800 p-1.5 rounded-lg"><b>${rented}</b><br>Rented</div>
+                        <div class="bg-orange-50 text-orange-800 p-1.5 rounded-lg"><b>${i.damaged || 0}</b><br>Damaged</div>
+                        <div class="bg-red-50 text-red-800 p-1.5 rounded-lg"><b>${i.missing || 0}</b><br>Missing</div>
+                    </div>
+                </div>`;
+            }).join('');
+
+            const hEl = document.getElementById('stock-history-list');
+            hEl.innerHTML = db.stockLogs.slice(0, 15).map(l => `
+                <div class="bg-white px-3 py-2 rounded-xl border border-slate-100 text-[11px] flex justify-between">
+                    <span class="text-slate-700">${l.note}</span>
+                    <span class="text-slate-400 shrink-0 ml-2">${l.date}</span>
+                </div>
+            `).join('') || `<p class="text-xs text-slate-400 text-center py-2">No stock movements yet.</p>`;
+        }
+
+        function setHistoryFilter(f) {
+            historyFilter = f;
+            document.querySelectorAll('.hist-filter').forEach(b => {
+                b.className = b.getAttribute('data-f') === f ? 'hist-filter px-3 py-1.5 rounded-full bg-blue-700 text-white font-semibold' : 'hist-filter px-3 py-1.5 rounded-full bg-white border text-slate-600 font-semibold';
+            });
+            renderHistory();
+        }
+        function renderHistory() {
+            const list = db.rentals.filter(r => {
+                if (historyFilter === 'all') return true;
+                const f = getRentalFinancials(r);
+                if (historyFilter === 'overdue') return f.isOverdue;
+                if (historyFilter === 'active') return r.status !== 'returned';
+                if (historyFilter === 'returned') return r.status === 'returned';
+                return true;
+            });
+            document.getElementById('history-list').innerHTML = list.length ? list.map(r => rentalCardHTML(r)).join('') : `<div class="bg-white p-6 rounded-2xl text-center text-slate-400 text-xs">No rentals match this filter.</div>`;
+        }
+
+        function renderReports() {
+            const month = todayISO().slice(0, 7);
+            document.getElementById('report-month-label').textContent = month;
+            const mp = db.payments.filter(p => (p.date || '').startsWith(month));
+            const cash = mp.filter(p => p.mode === 'Cash' && p.type !== 'refund').reduce((s, p) => s + Number(p.amount), 0);
+            const upi = mp.filter(p => p.mode === 'UPI' && p.type !== 'refund').reduce((s, p) => s + Number(p.amount), 0);
+            const refunds = mp.filter(p => p.type === 'refund').reduce((s, p) => s + Number(p.amount), 0);
+            const exps = db.expenses.filter(e => (e.date || '').startsWith(month)).reduce((s, e) => s + Number(e.amount), 0);
+            document.getElementById('rep-cash').textContent = `₹${cash.toLocaleString('en-IN')}`;
+            document.getElementById('rep-upi').textContent = `₹${upi.toLocaleString('en-IN')}`;
+            document.getElementById('rep-refunds').textContent = `₹${refunds.toLocaleString('en-IN')}`;
+            document.getElementById('rep-expenses').textContent = `₹${exps.toLocaleString('en-IN')}`;
+            document.getElementById('rep-profit').textContent = `₹${(cash + upi - refunds - exps).toLocaleString('en-IN')}`;
+
+            const pend = db.rentals.map(r => ({ r, ...getRentalFinancials(r) })).filter(x => x.balanceDue > 0);
+            document.getElementById('report-pending-list').innerHTML = pend.length ? pend.map(x => `
+                <div class="bg-white p-3 rounded-xl border border-red-100 flex justify-between items-center text-xs">
+                    <div><p class="font-bold text-slate-800">${x.customer.name} (${x.r.invoiceNo})</p><p class="text-slate-500">${x.itemsSummary}</p></div>
+                    <p class="font-bold text-red-600">₹${x.balanceDue}</p>
+                </div>`).join('') : `<p class="text-xs text-slate-400 bg-white p-3 rounded-xl text-center">No pending dues!</p>`;
+
+            document.getElementById('report-payments-list').innerHTML = [...db.payments].reverse().slice(0, 12).map(p => `
+                <div class="bg-white p-2.5 rounded-xl border border-slate-100 flex justify-between items-center text-xs">
+                    <div><p class="font-semibold text-slate-800">${p.customerName} <span class="text-[10px] text-blue-600">${p.mode}</span></p><p class="text-[10px] text-slate-400">${p.date} • ${p.type || 'payment'}</p></div>
+                    <p class="font-bold ${p.type === 'refund' ? 'text-purple-700' : 'text-green-600'}">${p.type === 'refund' ? '-' : '+'} ₹${p.amount}</p>
+                </div>`).join('') || `<p class="text-xs text-slate-400 text-center py-2">No payments recorded.</p>`;
+        }
+
+        function renderAuditLogs() {
+            const el = document.getElementById('audit-logs-list');
+            el.innerHTML = db.auditLogs.slice(0, 30).map(a => `
+                <div class="bg-white p-2 rounded-lg border border-slate-100 text-[10px]">
+                    <b class="text-blue-700">[${a.action}]</b> ${a.detail} <span class="text-slate-400">(${a.role} • ${a.time})</span>
+                </div>`).join('') || '<p class="text-slate-400 text-center">No audit logs yet.</p>';
+        }
+
+        // ================= 9. CRUD ACTIONS =================
+        function switchTab(tab) {
+            ['dashboard', 'customers', 'items', 'history', 'reports'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+                const btn = document.getElementById(`nav-${t}`);
+                btn.classList.toggle('text-blue-700', t === tab);
+                btn.classList.toggle('text-slate-500', t !== tab);
+            });
+            document.getElementById('main-content').scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        function openModal(id) {
+            document.getElementById('modal-backdrop').classList.remove('hidden');
+            document.getElementById(id).classList.remove('hidden');
+        }
+        function closeAllModals() {
+            document.getElementById('modal-backdrop').classList.add('hidden');
+            document.querySelectorAll('[id$="-modal"]').forEach(m => m.classList.add('hidden'));
+        }
+        function toggleArchivedCustomers() { showArchived = !showArchived; renderCustomers(); }
+        function openAddCustomerModal() {
+            document.getElementById('cust-edit-id').value = '';
+            document.getElementById('cust-name').value = '';
+            document.getElementById('cust-phone').value = '';
+            document.getElementById('cust-address').value = '';
+            document.getElementById('cust-modal-title').textContent = i18n[currentLang].addCustomer;
+            openModal('customer-modal');
+        }
+        function openEditCustomerModal(id) {
+            const c = db.customers.find(x => x.id === id);
+            if (!c) return;
+            document.getElementById('cust-edit-id').value = c.id;
+            document.getElementById('cust-name').value = c.name;
+            document.getElementById('cust-phone').value = c.phone;
+            document.getElementById('cust-address').value = c.address || '';
+            document.getElementById('cust-modal-title').textContent = 'Edit Customer';
+            openModal('customer-modal');
+        }
+        async function saveCustomer(e) {
+            e.preventDefault();
+            const editId = document.getElementById('cust-edit-id').value;
+            const name = document.getElementById('cust-name').value.trim();
+            const phone = document.getElementById('cust-phone').value.trim();
+            const address = document.getElementById('cust-address').value.trim();
+            if (editId) {
+                const c = db.customers.find(x => x.id === editId);
+                if (c) { c.name = name; c.phone = phone; c.address = address; logAudit('CUSTOMER_EDIT', name); }
+            } else {
+                const id = 'CUST-' + (1001 + db.customers.length);
+                db.customers.push({ id, name, phone, address, archived: false, createdAt: todayISO() });
+                logAudit('CUSTOMER_ADD', `${name} (${id})`);
+            }
+            await saveDB(); closeAllModals(); showToast('Customer saved!');
+        }
+        async function toggleArchiveCustomer(id) {
+            const c = db.customers.find(x => x.id === id);
+            if (!c) return;
+            c.archived = !c.archived;
+            logAudit(c.archived ? 'CUSTOMER_ARCHIVE' : 'CUSTOMER_RESTORE', c.name);
+            await saveDB(); closeAllModals(); showToast(c.archived ? 'Customer archived' : 'Customer restored');
+        }
+        function openCustomerProfile(id) {
+            const c = db.customers.find(x => x.id === id);
+            if (!c) return;
+            const rentals = db.rentals.filter(r => r.customerId === id);
+            const payments = db.payments.filter(p => p.customerId === id);
+            const totalDue = rentals.reduce((s, r) => s + getRentalFinancials(r).balanceDue, 0);
+            const totalDep = rentals.filter(r => r.status !== 'returned').reduce((s, r) => s + Math.max(0, Number(r.deposit) - Number(r.refunded || 0)), 0);
+
+            document.getElementById('profile-content').innerHTML = `
+                <div class="bg-blue-50 p-3.5 rounded-2xl border border-blue-200">
+                    <h4 class="font-bold text-base text-blue-900">${c.name} <span class="text-xs font-normal">(${c.id})</span></h4>
+                    <p class="text-xs text-slate-600 mt-0.5">${c.phone} • ${c.address || '-'}</p>
+                    <div class="flex gap-2 mt-3">
+                        <a href="tel:${c.phone}" class="flex-1 bg-blue-700 text-white text-center text-xs font-bold py-2 rounded-xl"><i class="fa-solid fa-phone mr-1"></i>Call</a>
+                        <button onclick="openWhatsAppModal('${c.id}')" class="flex-1 bg-green-600 text-white text-xs font-bold py-2 rounded-xl"><i class="fa-brands fa-whatsapp mr-1"></i>WhatsApp</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-center text-xs">
+                    <div class="bg-red-50 p-2.5 rounded-xl border border-red-200"><p class="text-red-700">Outstanding</p><p class="font-bold text-base text-red-700">₹${totalDue}</p></div>
+                    <div class="bg-purple-50 p-2.5 rounded-xl border border-purple-200"><p class="text-purple-700">Deposits</p><p class="font-bold text-base text-purple-700">₹${totalDep}</p></div>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="closeAllModals(); openEditCustomerModal('${c.id}')" class="flex-1 bg-slate-100 text-slate-700 text-xs font-semibold py-2 rounded-xl">Edit</button>
+                    <button onclick="toggleArchiveCustomer('${c.id}')" class="flex-1 bg-orange-50 text-orange-700 border border-orange-200 text-xs font-semibold py-2 rounded-xl">${c.archived ? 'Restore' : 'Archive'}</button>
+                </div>
+                <div>
+                    <p class="font-bold text-xs text-slate-700 mb-1.5">Rental History (${rentals.length})</p>
+                    <div class="space-y-1.5 max-h-40 overflow-y-auto">${rentals.map(r => {
+                        const f = getRentalFinancials(r);
+                        return `<div class="bg-slate-50 p-2.5 rounded-xl border text-[11px] flex justify-between"><div><b>${r.invoiceNo}</b>: ${f.itemsSummary}<br><span class="text-slate-400">${r.startDate} • ${f.badge.text}</span></div><b class="text-red-600">Due ₹${f.balanceDue}</b></div>`;
+                    }).join('') || '<p class="text-xs text-slate-400">No rentals yet.</p>'}</div>
+                </div>
+                <div>
+                    <p class="font-bold text-xs text-slate-700 mb-1.5">Payment Ledger (${payments.length})</p>
+                    <div class="space-y-1 max-h-32 overflow-y-auto">${payments.map(p => `<div class="bg-slate-50 px-2.5 py-1.5 rounded-lg border text-[11px] flex justify-between"><span>${p.date} (${p.mode})</span><b class="text-green-600">₹${p.amount}</b></div>`).join('') || '<p class="text-xs text-slate-400">No payments yet.</p>'}</div>
+                </div>`;
+            openModal('profile-modal');
+        }
+
+        function openAddItemModal() {
+            document.getElementById('item-edit-id').value = '';
+            document.getElementById('item-name').value = '';
+            document.getElementById('item-rate').value = '';
+            document.getElementById('item-deposit').value = '500';
+            document.getElementById('item-stock').value = '50';
+            document.getElementById('item-damaged').value = '0';
+            document.getElementById('item-missing').value = '0';
+            document.getElementById('item-modal-title').textContent = i18n[currentLang].addItem;
+            openModal('item-modal');
+        }
+        function openEditItemModal(id) {
+            const i = db.items.find(x => x.id === id);
+            if (!i) return;
+            document.getElementById('item-edit-id').value = i.id;
+            document.getElementById('item-name').value = i.name;
+            document.getElementById('item-rate').value = i.rate;
+            document.getElementById('item-deposit').value = i.deposit || 0;
+            document.getElementById('item-stock').value = i.stock;
+            document.getElementById('item-damaged').value = i.damaged || 0;
+            document.getElementById('item-missing').value = i.missing || 0;
+            document.getElementById('item-modal-title').textContent = 'Edit Material';
+            openModal('item-modal');
+        }
+        async function saveItem(e) {
+            e.preventDefault();
+            const editId = document.getElementById('item-edit-id').value;
+            const data = {
+                name: document.getElementById('item-name').value.trim(),
+                rate: Number(document.getElementById('item-rate').value),
+                deposit: Number(document.getElementById('item-deposit').value),
+                stock: Number(document.getElementById('item-stock').value),
+                damaged: Number(document.getElementById('item-damaged').value),
+                missing: Number(document.getElementById('item-missing').value)
+            };
+            if (editId) {
+                const it = db.items.find(x => x.id === editId);
+                if (it) Object.assign(it, data);
+                db.stockLogs.unshift({ note: `Updated ${data.name} (Stock: ${data.stock})`, date: todayISO() });
+                logAudit('ITEM_EDIT', data.name);
+            } else {
+                db.items.push({ id: 'ITM-' + Date.now(), ...data });
+                db.stockLogs.unshift({ note: `Added ${data.name} (Stock: ${data.stock})`, date: todayISO() });
+                logAudit('ITEM_ADD', data.name);
+            }
+            await saveDB(); closeAllModals(); showToast('Material saved!');
+        }
+
+        function openNewRentalModal() {
+            const activeCusts = db.customers.filter(c => !c.archived);
+            if (activeCusts.length === 0) { showToast('Please add a customer first!'); openAddCustomerModal(); return; }
+            document.getElementById('rent-customer').innerHTML = activeCusts.map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join('');
+            document.getElementById('rent-items-container').innerHTML = '';
+            document.getElementById('rent-start').value = todayISO();
+            document.getElementById('rent-return').value = offsetDate(7);
+            document.getElementById('rent-deposit').value = '0';
+            document.getElementById('rent-paid-now').value = '0';
+            addRentalItemRow();
+            openModal('rental-modal');
+        }
+        function addRentalItemRow() {
+            const c = document.getElementById('rent-items-container');
+            const row = document.createElement('div');
+            row.className = 'flex gap-2 items-center rent-item-row';
+            row.innerHTML = `
+                <select onchange="updateRentalPreview()" class="rent-sel-item flex-1 px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                    ${db.items.map(i => `<option value="${i.id}" data-rate="${i.rate}" data-dep="${i.deposit || 0}">${i.name} (₹${i.rate}/d)</option>`).join('')}
+                </select>
+                <input type="number" oninput="updateRentalPreview()" min="1" value="1" class="rent-sel-qty w-16 px-2.5 py-2 rounded-xl border border-slate-300 text-xs">
+                <button type="button" onclick="this.parentElement.remove(); updateRentalPreview();" class="text-red-500 px-1"><i class="fa-solid fa-trash-can text-xs"></i></button>`;
+            c.appendChild(row);
+            updateRentalPreview();
+        }
+        function updateRentalPreview() {
+            let daily = 0, dep = 0;
+            document.querySelectorAll('.rent-item-row').forEach(r => {
+                const sel = r.querySelector('.rent-sel-item');
+                const opt = sel.options[sel.selectedIndex];
+                const qty = Number(r.querySelector('.rent-sel-qty').value) || 0;
+                if (opt) { daily += Number(opt.dataset.rate) * qty; dep += Number(opt.dataset.dep) * qty; }
+            });
+            document.getElementById('rent-daily-preview').textContent = `₹${daily} / day`;
+            document.getElementById('rent-deposit').value = dep;
+        }
+        async function saveRental(e) {
+            e.preventDefault();
+            const rows = [...document.querySelectorAll('.rent-item-row')];
+            if (rows.length === 0) return showToast('Add at least one material!');
+            const items = rows.map(r => {
+                const sel = r.querySelector('.rent-sel-item');
+                const opt = sel.options[sel.selectedIndex];
+                return { itemId: sel.value, qty: Number(r.querySelector('.rent-sel-qty').value), returnedQty: 0, rate: Number(opt.dataset.rate) };
+            });
+            const custId = document.getElementById('rent-customer').value;
+            const cust = db.customers.find(c => c.id === custId);
+            const paidNow = Number(document.getElementById('rent-paid-now').value) || 0;
+            const mode = document.getElementById('rent-pay-mode').value;
+            const invNo = 'INV-' + (1001 + db.rentals.length);
+            const rentalId = 'RNT-' + Date.now();
+            db.rentals.unshift({
+                id: rentalId, invoiceNo: invNo, customerId: custId, items,
+                deposit: Number(document.getElementById('rent-deposit').value) || 0,
+                refunded: 0, lateFee: 0,
+                startDate: document.getElementById('rent-start').value,
+                returnDate: document.getElementById('rent-return').value,
+                paid: paidNow, status: 'active'
+            });
+            if (paidNow > 0) {
+                db.payments.push({ id: 'PAY-' + Date.now(), rentalId, customerId: custId, customerName: cust ? cust.name : '', amount: paidNow, mode, type: 'payment', date: todayISO() });
+            }
+            items.forEach(line => {
+                const it = db.items.find(x => x.id === line.itemId);
+                db.stockLogs.unshift({ note: `Rented ${line.qty} ${it ? it.name : ''} (${invNo})`, date: todayISO() });
+            });
+            logAudit('RENTAL_CREATE', `${invNo} for ${cust ? cust.name : ''}`);
+            await saveDB(); closeAllModals(); showToast(`Rental ${invNo} created!`);
+        }
+
+        function openSettleModal(rentalId) {
+            const r = db.rentals.find(x => x.id === rentalId);
+            if (!r) return;
+            const f = getRentalFinancials(r);
+            document.getElementById('settle-rental-id').value = rentalId;
+            document.getElementById('settle-amount').value = f.balanceDue;
+            document.getElementById('settle-late-fee').value = 0;
+            document.getElementById('settle-refund').value = 0;
+            document.getElementById('settle-details').innerHTML = `
+                <div class="flex justify-between"><span>Invoice / Customer:</span><b>${r.invoiceNo} • ${f.customer.name}</b></div>
+                <div class="flex justify-between"><span>Total Bill (${f.days}d):</span><b>₹${f.totalBill}</b></div>
+                <div class="flex justify-between"><span>Deposit Held:</span><b class="text-purple-700">₹${r.deposit - (r.refunded || 0)}</b></div>
+                <div class="flex justify-between border-t pt-1 mt-1"><span class="font-bold">Balance Due:</span><b class="text-red-600 text-sm">₹${f.balanceDue}</b></div>`;
+            document.getElementById('settle-return-rows').innerHTML = r.items.map((line, idx) => {
+                const it = db.items.find(x => x.id === line.itemId) || { name: 'Item' };
+                const out = Math.max(0, Number(line.qty) - Number(line.returnedQty || 0));
+                return `
+                <div class="bg-slate-50 p-2.5 rounded-xl border text-xs space-y-1.5" data-idx="${idx}">
+                    <p class="font-bold text-slate-800">${it.name} <span class="text-blue-600">(${out} out)</span></p>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <input type="number" min="0" max="${out}" value="0" placeholder="Return" class="ret-good px-2 py-1 rounded border bg-white">
+                        <input type="number" min="0" max="${out}" value="0" placeholder="Damaged" class="ret-dmg px-2 py-1 rounded border bg-white">
+                        <input type="number" min="0" max="${out}" value="0" placeholder="Missing" class="ret-mis px-2 py-1 rounded border bg-white">
+                    </div>
+                </div>`;
+            }).join('');
+            openModal('settle-modal');
+        }
+
+        async function recordSettlement(e) {
+            e.preventDefault();
+            const r = db.rentals.find(x => x.id === document.getElementById('settle-rental-id').value);
+            if (!r) return;
+            const cust = db.customers.find(c => c.id === r.customerId);
+            const lateFee = Number(document.getElementById('settle-late-fee').value) || 0;
+            const refund = Number(document.getElementById('settle-refund').value) || 0;
+            const payAmt = Number(document.getElementById('settle-amount').value) || 0;
+            const mode = document.getElementById('settle-pay-mode').value;
+
+            r.lateFee = Number(r.lateFee || 0) + lateFee;
+            r.paid = Number(r.paid || 0) + payAmt;
+            r.refunded = Number(r.refunded || 0) + refund;
+
+            document.querySelectorAll('#settle-return-rows > div').forEach(row => {
+                const idx = Number(row.dataset.idx);
+                const line = r.items[idx];
+                const it = db.items.find(x => x.id === line.itemId);
+                const g = Number(row.querySelector('.ret-good').value) || 0;
+                const d = Number(row.querySelector('.ret-dmg').value) || 0;
+                const m = Number(row.querySelector('.ret-mis').value) || 0;
+                line.returnedQty = Number(line.returnedQty || 0) + g + d + m;
+                if (it && d > 0) it.damaged = Number(it.damaged || 0) + d;
+                if (it && m > 0) it.missing = Number(it.missing || 0) + m;
+                if (g + d + m > 0) db.stockLogs.unshift({ note: `Returned ${g} OK, ${d} Dmg, ${m} Mis (${it ? it.name : ''}, ${r.invoiceNo})`, date: todayISO() });
+            });
+
+            if (r.items.every(l => Number(l.returnedQty || 0) >= Number(l.qty))) {
+                r.status = 'returned'; r.actualReturnDate = todayISO();
+            }
+            if (payAmt > 0) {
+                db.payments.push({ id: 'PAY-' + Date.now(), rentalId: r.id, customerId: r.customerId, customerName: cust ? cust.name : '', amount: payAmt, mode, type: 'payment', date: todayISO() });
+            }
+            if (refund > 0) {
+                db.payments.push({ id: 'REF-' + (Date.now() + 1), rentalId: r.id, customerId: r.customerId, customerName: cust ? cust.name : '', amount: refund, mode, type: 'refund', date: todayISO() });
+            }
+            logAudit('SETTLEMENT', `${r.invoiceNo} Paid ₹${payAmt}, Refund ₹${refund}`);
+            await saveDB(); closeAllModals(); showToast('Settlement saved!');
+        }
+
+        async function saveExpense(e) {
+            e.preventDefault();
+            db.expenses.push({
+                id: 'EXP-' + Date.now(),
+                title: document.getElementById('exp-title').value.trim(),
+                amount: Number(document.getElementById('exp-amount').value),
+                date: document.getElementById('exp-date').value || todayISO()
+            });
+            logAudit('EXPENSE_ADD', document.getElementById('exp-title').value.trim());
+            await saveDB(); e.target.reset(); closeAllModals(); showToast('Expense saved!');
+        }
+
+        // ================= 10. BACKUP / RESTORE / CSV =================
+        function exportBackupJSON() {
+            const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `RENT360_Backup_${todayISO()}.json`;
+            a.click();
+            showToast('Backup downloaded!');
+        }
+        function exportCSVReport() {
+            const rows = [['Invoice', 'Customer', 'Phone', 'Start', 'Return', 'Deposit', 'Paid', 'Due', 'Status']];
+            db.rentals.forEach(r => {
+                const f = getRentalFinancials(r);
+                rows.push([r.invoiceNo, f.customer.name, f.customer.phone, r.startDate, r.returnDate, r.deposit, r.paid, f.balanceDue, r.status]);
+            });
+            const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+            a.download = `RENT360_Rentals_${todayISO()}.csv`;
+            a.click();
+            showToast('CSV exported!');
+        }
+        function restoreBackupJSON(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async () => {
+                try {
+                    const parsed = JSON.parse(reader.result);
+                    if (!parsed.customers || !parsed.items) throw new Error('Invalid');
+                    db = parsed;
+                    logAudit('RESTORE', 'Restored database from JSON backup');
+                    await saveDB();
+                    showToast('Backup restored successfully!');
+                } catch { showToast('Invalid backup file!'); }
+            };
+            reader.readAsText(file);
+        }
+
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 2400);
+        }
+        function updateOnlineStatus() {
+            const online = navigator.onLine;
+            document.getElementById('status-indicator').innerHTML = `<span class="w-2 h-2 rounded-full ${online ? 'bg-green-400' : 'bg-yellow-300'} inline-block"></span> ${online ? 'Online • Offline Ready' : 'Offline Mode'}`;
+        }
+        window.addEventListener('online', updateOnlineStatus);
+        window.addEventListener('offline', updateOnlineStatus);
+
+        // Phone Back button: close the open sheet, then go Home, then leave
+        let backArmed = false;
+        function armBack() { if (!backArmed) { history.pushState({ app: 1 }, ''); backArmed = true; } }
+        const baseOpenModal = openModal, baseSwitchTab = switchTab;
+        openModal = (id) => { armBack(); baseOpenModal(id); };
+        switchTab = (tab) => { if (tab !== 'dashboard') armBack(); baseSwitchTab(tab); };
+        window.addEventListener('popstate', () => {
+            backArmed = false;
+            const onHome = !document.getElementById('view-dashboard').classList.contains('hidden');
+            if (!document.getElementById('modal-backdrop').classList.contains('hidden')) {
+                closeAllModals();
+                if (!onHome) armBack();
+            } else if (!onHome) baseSwitchTab('dashboard');
+        });
+
+        let installEvent = null;
+        const installBtn = document.getElementById('install-btn');
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault(); installEvent = e; installBtn.classList.remove('hidden');
+        });
+        installBtn.onclick = async () => {
+            if (!installEvent) return;
+            installEvent.prompt(); await installEvent.userChoice;
+            installEvent = null; installBtn.classList.add('hidden');
+        };
+
+        window.onload = async function () {
+            await initDB();
+            document.getElementById('exp-date').value = todayISO();
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+            }
+            if (currentRole) {
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('owner-pin-settings').classList.toggle('hidden', currentRole !== 'owner');
+            }
+            renderAll();
+            updateOnlineStatus();
+        };
+    </script>
+</body>
+</html>
